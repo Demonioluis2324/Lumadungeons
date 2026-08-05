@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Luma Dungeons"
+description = "A Minecraft Dungeons-style top-down action RPG game. The player explores procedurally generated dungeon rooms, fights enemies (zombies, skeletons, spiders, creepers), collects loot, and progresses through increasingly difficult floors. Features pixel-art graphics styled after Minecraft, with a custom Steve skin as the player character and a Luma Dungeons loading screen."
+version = "1.0.0"
+id = "artifacts/luma-dungeons"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18578
+
+[services.development]
+run = "pnpm --filter @workspace/luma-dungeons run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/luma-dungeons", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/luma-dungeons/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18578"
+BASE_PATH = "/"

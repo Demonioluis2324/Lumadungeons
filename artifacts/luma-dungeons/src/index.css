@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: hsl(0, 0%, 5%);
+  --color-foreground: hsl(0, 0%, 100%);
+  --font-sans: 'Press Start 2P', monospace;
+}
+
+:root {
+  --background: 0 0% 5%;
+  --foreground: 0 0% 100%;
+}
+
+.dark {
+  --background: 0 0% 5%;
+  --foreground: 0 0% 100%;
+}
+
+body {
+  font-family: 'Press Start 2P', monospace;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+@layer base {
+  * {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
