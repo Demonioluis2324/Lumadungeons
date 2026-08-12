@@ -1,23 +1,39 @@
 import { useEffect, useState } from 'react';
-import { loadAssets, images, assetUrls } from '../game/assets';
+import { loadAssets, assetUrls, type AssetKey } from '../game/assets';
 
 export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
   const [progress, setProgress] = useState(0);
+  const [failedKeys, setFailedKeys] = useState<AssetKey[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
+    let timeoutId: number | undefined;
     const start = Date.now();
+
     loadAssets(
-      (p) => setProgress(p),
-      () => {
+      (p) => {
+        if (!cancelled) setProgress(p);
+      },
+      (failed) => {
+        if (cancelled) return;
+        setFailedKeys(failed);
+
         const elapsed = Date.now() - start;
         const remaining = 2500 - elapsed;
         if (remaining > 0) {
-          setTimeout(onComplete, remaining);
+          timeoutId = window.setTimeout(() => {
+            if (!cancelled) onComplete();
+          }, remaining);
         } else {
           onComplete();
         }
-      }
+      },
     );
+
+    return () => {
+      cancelled = true;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
   }, [onComplete]);
 
   return (
@@ -35,6 +51,12 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
             style={{ width: `${Math.max(5, progress * 100)}%` }}
           />
         </div>
+        {failedKeys.length > 0 && (
+          <p className="mt-4 text-center text-sm text-amber-400">
+            Some graphics failed to load ({failedKeys.join(', ')}). Starting with
+            placeholders.
+          </p>
+        )}
       </div>
     </div>
   );

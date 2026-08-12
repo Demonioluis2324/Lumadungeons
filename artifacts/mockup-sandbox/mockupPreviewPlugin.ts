@@ -129,6 +129,14 @@ export function mockupPreviewPlugin(): Plugin {
     async configureServer(viteServer) {
       await refresh();
 
+      const reportFailure = (context: string) => (err: unknown) => {
+        viteServer.config.logger.error(
+          `[mockup-preview] ${context} failed: ${
+            err instanceof Error ? (err.stack ?? err.message) : String(err)
+          }`,
+        );
+      };
+
       const mockupsAbsDir = getMockupsAbsDir();
       mkdirSync(mockupsAbsDir, { recursive: true });
 
@@ -140,18 +148,20 @@ export function mockupPreviewPlugin(): Plugin {
         },
       });
 
+      watcher.on("error", reportFailure("mockups watcher"));
+
       watcher.on("add", (file) => {
         if (
           isMockupFile(file) &&
           isPreviewTarget(path.relative(mockupsAbsDir, file))
         ) {
-          void onFileAddedOrRemoved();
+          onFileAddedOrRemoved().catch(reportFailure("rescan after add"));
         }
       });
 
       watcher.on("unlink", (file) => {
         if (isMockupFile(file)) {
-          void onFileAddedOrRemoved();
+          onFileAddedOrRemoved().catch(reportFailure("rescan after unlink"));
         }
       });
 
@@ -162,7 +172,7 @@ export function mockupPreviewPlugin(): Plugin {
 
         res.end = ((...args: Parameters<typeof originalEnd>) => {
           if (res.statusCode === 404 && shouldAutoRescan(pathname)) {
-            void refresh();
+            refresh().catch(reportFailure("rescan after 404"));
           }
           return originalEnd(...args);
         }) as typeof res.end;

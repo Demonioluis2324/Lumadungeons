@@ -6,44 +6,63 @@ export const assetUrls = {
   steveSkin: steveSkinSrc,
 };
 
+export type AssetKey = keyof typeof assetUrls;
+
 export const images: Record<string, HTMLImageElement> = {};
 
 export let assetsLoaded = false;
 
-export function loadAssets(onProgress: (p: number) => void, onComplete: () => void) {
+let failedAssetKeys: AssetKey[] = [];
+
+export function getFailedAssetKeys(): AssetKey[] {
+  return [...failedAssetKeys];
+}
+
+/**
+ * Loads every asset. `onComplete` always runs so a missing asset never blocks
+ * the game, but it receives the keys that failed so callers can surface them.
+ */
+export function loadAssets(
+  onProgress: (p: number) => void,
+  onComplete: (failedKeys: AssetKey[]) => void,
+) {
   if (assetsLoaded) {
-    onComplete();
+    onComplete(getFailedAssetKeys());
     return;
   }
-  
-  const keys = Object.keys(assetUrls);
-  let loaded = 0;
+
+  const keys = Object.keys(assetUrls) as AssetKey[];
+  let settled = 0;
+  const failed: AssetKey[] = [];
 
   if (keys.length === 0) {
     assetsLoaded = true;
-    onComplete();
+    failedAssetKeys = [];
+    onComplete([]);
     return;
   }
 
-  keys.forEach(key => {
+  const settle = () => {
+    settled++;
+    onProgress(settled / keys.length);
+    if (settled === keys.length) {
+      assetsLoaded = true;
+      failedAssetKeys = failed;
+      onComplete([...failed]);
+    }
+  };
+
+  keys.forEach((key) => {
     const img = new Image();
-    img.src = assetUrls[key as keyof typeof assetUrls];
     img.onload = () => {
       images[key] = img;
-      loaded++;
-      onProgress(loaded / keys.length);
-      if (loaded === keys.length) {
-        assetsLoaded = true;
-        onComplete();
-      }
+      settle();
     };
     img.onerror = () => {
-      console.error(`Failed to load asset: ${key}`);
-      loaded++; // proceed anyway to not block
-      if (loaded === keys.length) {
-        assetsLoaded = true;
-        onComplete();
-      }
+      failed.push(key);
+      console.error(`Failed to load asset "${key}" from ${assetUrls[key]}`);
+      settle();
     };
+    img.src = assetUrls[key];
   });
 }
