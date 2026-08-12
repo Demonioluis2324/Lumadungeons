@@ -32,14 +32,20 @@ export function generateMap(w = 60, h = 60): MapData {
   const torches: { x: number; y: number }[] = [];
   const chests: { x: number; y: number }[] = [];
 
-  const addRoom = (x: number, y: number, rw: number, rh: number) => {
+  const carveTile = (x: number, y: number) => {
+    if (x >= 0 && x < w && y >= 0 && y < h) grid[y][x] = Tile.FLOOR;
+  };
+
+  const carveRect = (x: number, y: number, rw: number, rh: number) => {
     for (let iy = y; iy < y + rh; iy++) {
       for (let ix = x; ix < x + rw; ix++) {
-        if (iy >= 0 && iy < h && ix >= 0 && ix < w) {
-          grid[iy][ix] = Tile.FLOOR;
-        }
+        carveTile(ix, iy);
       }
     }
+  };
+
+  const addRoom = (x: number, y: number, rw: number, rh: number) => {
+    carveRect(x, y, rw, rh);
     const room = {
       x, y, w: rw, h: rh,
       isBoss: false, hasStairs: false,
@@ -65,13 +71,13 @@ export function generateMap(w = 60, h = 60): MapData {
   const carveCorridor = (x1: number, y1: number, x2: number, y2: number) => {
     let currX = x1, currY = y1;
     while (currX !== x2) {
-      if (currX >= 0 && currX < w && currY >= 0 && currY < h) grid[currY][currX] = Tile.FLOOR;
-      if (currY + 1 < h) grid[currY + 1][currX] = Tile.FLOOR; // 2 wide
+      carveTile(currX, currY);
+      carveTile(currX, currY + 1); // 2 wide
       currX += Math.sign(x2 - currX);
     }
     while (currY !== y2) {
-      if (currX >= 0 && currX < w && currY >= 0 && currY < h) grid[currY][currX] = Tile.FLOOR;
-      if (currX + 1 < w) grid[currY][currX + 1] = Tile.FLOOR;
+      carveTile(currX, currY);
+      carveTile(currX + 1, currY);
       currY += Math.sign(y2 - currY);
     }
   };
@@ -108,11 +114,7 @@ export function generateMap(w = 60, h = 60): MapData {
   
   bossRoom.isBoss = true;
   bossRoom.hasStairs = true;
-  for(let iy = bossRoom.y - 2; iy < bossRoom.y + bossRoom.h + 2; iy++) {
-    for(let ix = bossRoom.x - 2; ix < bossRoom.x + bossRoom.w + 2; ix++) {
-       if (iy >= 0 && iy < h && ix >= 0 && ix < w) grid[iy][ix] = Tile.FLOOR;
-    }
-  }
+  carveRect(bossRoom.x - 2, bossRoom.y - 2, bossRoom.w + 4, bossRoom.h + 4);
 
   return {
     grid, rooms, width: w, height: h,
