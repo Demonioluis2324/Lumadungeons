@@ -10,6 +10,7 @@ type GameCanvasProps = {
 export function GameCanvas({ onGameOver }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isPaused, setIsPaused] = useState(false);
+  const [fatalError, setFatalError] = useState<string | null>(null);
   const pausedRef = useRef(isPaused);
   pausedRef.current = isPaused;
 
@@ -25,14 +26,21 @@ export function GameCanvas({ onGameOver }: GameCanvasProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      setFatalError('This browser could not provide a 2D canvas context, so the game cannot run.');
+      return;
+    }
     ctx.imageSmoothingEnabled = false;
 
     // Create offscreen light mask once to avoid GC stutters
     const lightMask = document.createElement('canvas');
     lightMask.width = 800;
     lightMask.height = 600;
-    const lctx = lightMask.getContext('2d')!;
+    const lctx = lightMask.getContext('2d');
+    if (!lctx) {
+      setFatalError('This browser could not provide a 2D canvas context, so the game cannot run.');
+      return;
+    }
 
     let map = generateMap();
     let floor = 1;
@@ -196,6 +204,18 @@ export function GameCanvas({ onGameOver }: GameCanvasProps) {
 
     const loop = (time: number) => {
       frameId = requestAnimationFrame(loop);
+      try {
+        step(time);
+      } catch (err) {
+        cancelAnimationFrame(frameId);
+        console.error('Game loop crashed:', err);
+        setFatalError(
+          err instanceof Error ? err.message : 'The game loop stopped unexpectedly.',
+        );
+      }
+    };
+
+    const step = (time: number) => {
 
       if (pausedRef.current) {
         lastTime = time;
@@ -206,6 +226,7 @@ export function GameCanvas({ onGameOver }: GameCanvasProps) {
       lastTime = time;
 
       if (player.hp <= 0) {
+        cancelAnimationFrame(frameId);
         onGameOver({ floors: floor, kills, damage: damageDealt });
         return;
       }
@@ -666,7 +687,19 @@ export function GameCanvas({ onGameOver }: GameCanvasProps) {
         height={600} 
         className="w-[800px] h-[600px] rounded-lg shadow-[0_0_50px_rgba(0,0,0,0.8)] cursor-crosshair"
       />
-      {isPaused && (
+      {fatalError && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 rounded-lg bg-black/90 p-8 text-center">
+          <h2 className="text-2xl font-bold text-red-500">The dungeon collapsed</h2>
+          <p className="max-w-md break-words text-sm text-gray-300">{fatalError}</p>
+          <button
+            className="border-2 border-gray-600 px-4 py-2 text-white hover:bg-gray-800"
+            onClick={() => window.location.reload()}
+          >
+            Reload
+          </button>
+        </div>
+      )}
+      {!fatalError && isPaused && (
         <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center rounded-lg z-50">
           <h2 className="text-white text-5xl mb-4 font-bold tracking-widest" style={{ textShadow: '4px 4px 0px #333' }}>PAUSED</h2>
           <p className="text-gray-400 text-lg">Press ESC to resume</p>
