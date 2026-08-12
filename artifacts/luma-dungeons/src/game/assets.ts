@@ -25,25 +25,26 @@ export function loadAssets(onProgress: (p: number) => void, onComplete: () => vo
     return;
   }
 
+  const settle = () => {
+    loaded++;
+    onProgress(loaded / keys.length);
+    if (loaded === keys.length) {
+      assetsLoaded = true;
+      onComplete();
+    }
+  };
+
   keys.forEach(key => {
     const img = new Image();
     img.src = assetUrls[key as keyof typeof assetUrls];
     img.onload = () => {
       images[key] = img;
-      loaded++;
-      onProgress(loaded / keys.length);
-      if (loaded === keys.length) {
-        assetsLoaded = true;
-        onComplete();
-      }
+      settle();
     };
     img.onerror = () => {
+      // Proceed anyway so a missing asset cannot block the game
       console.error(`Failed to load asset: ${key}`);
-      loaded++; // proceed anyway to not block
-      if (loaded === keys.length) {
-        assetsLoaded = true;
-        onComplete();
-      }
+      settle();
     };
   });
 }
